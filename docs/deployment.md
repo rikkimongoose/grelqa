@@ -36,11 +36,15 @@ sudo tar -xzf grelqa-*-linux-x64.tar.gz -C /srv/grelqa-releases
 - случайный `SESSION_SECRET` длиной не менее 32 символов;
 - `MAIL_MODE=smtp`, `MAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE` и согласованная пара `SMTP_USER`/`SMTP_PASSWORD`, если SMTP требует авторизацию;
 - `EXPORT_CACHE_DIRECTORY=/абсолютный/приватный/путь/exports`;
+- `SMARTCAPTCHA_ENABLED=true`, `SMARTCAPTCHA_SECRET_KEY` и `SMARTCAPTCHA_ALLOWED_HOSTS=ваш.домен`;
+- `NEXT_PUBLIC_SMARTCAPTCHA_SITE_KEY` с тем же production-виджетом, который был передан на этапе сборки;
 - необязательный `SOURCE_CODE_URL` по правилам из README.
 
 `MAIL_DIRECTORY` используется только development-режимом; production запрещает локальные письма. Пользователь службы должен иметь права на каталог SQLite, включая создаваемые рядом WAL/SHM, и на приватный каталог ZIP-кеша.
 
-В текущем коде нет переменных `NEXT_PUBLIC_*` и нет интеграции SmartCaptcha. Поэтому GitHub Variables для клиентского ключа сейчас не нужны, а секрет SmartCaptcha workflow не получает. Если клиентская интеграция будет добавлена, её публичный `NEXT_PUBLIC_*` ключ потребуется передавать именно на шаг `npm run build`: такие значения встраиваются в браузерный bundle. Серверный секрет SmartCaptcha, SMTP-пароль и `SESSION_SECRET` должны оставаться только runtime-настройками VPS.
+Создайте GitHub Actions repository variable `NEXT_PUBLIC_SMARTCAPTCHA_SITE_KEY`: workflow передаёт её именно шагу `npm run build`, поскольку `NEXT_PUBLIC_*` значения могут встраиваться в browser bundle. Это публичный клиентский ключ, не секрет. `SMARTCAPTCHA_SECRET_KEY`, SMTP-пароль и `SESSION_SECRET` workflow не получает: они должны оставаться только runtime-настройками VPS. Production по умолчанию требует включённую капчу; явное `SMARTCAPTCHA_ENABLED=false` — только временное административное отключение с осознанным снижением защиты.
+
+Создайте отдельные виджеты и пары ключей для localhost и production, включите доменную проверку Yandex и продублируйте точный production host в `SMARTCAPTCHA_ALLOWED_HOSTS`. Если reverse proxy передаёт IP, он обязан удалить одноимённый заголовок клиента и записать один проверенный адрес; только после этого задайте `SMARTCAPTCHA_CLIENT_IP_HEADER=x-real-ip`. Не передавайте обычный `X-Forwarded-For`: приложение не доверяет списку и по умолчанию не посылает IP в SmartCaptcha.
 
 ## Первый запуск
 

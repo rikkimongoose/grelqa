@@ -1,5 +1,6 @@
 // Общая серверная проверка настроек для Next config и server-only обёртки.
 import path from "node:path";
+import { smartCaptchaConfig } from "./captcha-settings";
 
 export function authConfig() {
   const production = process.env.NODE_ENV === "production";
@@ -24,5 +25,5 @@ export function authConfig() {
   if (mode === "smtp" && (!process.env.SMTP_HOST || !from || !Number.isInteger(port) || port < 1 || port > 65535 || Boolean(process.env.SMTP_USER) !== Boolean(process.env.SMTP_PASSWORD))) {
     throw new Error("Для SMTP нужны SMTP_HOST, SMTP_PORT, MAIL_FROM и согласованные SMTP_USER/SMTP_PASSWORD.");
   }
-  return { production, secret, origin: url.origin, mode, directory, from: from || "Grelqa <noreply@grelqa.example>", port };
+  return { production, secret, origin: url.origin, mode, directory, from: from || "Grelqa <noreply@grelqa.example>", port, captcha: smartCaptchaConfig() };
 }

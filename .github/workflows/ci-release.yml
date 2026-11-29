@@ -16,6 +16,7 @@ jobs:
     timeout-minutes: 60
     env:
       CHROMIUM_PATH: /usr/bin/google-chrome
+      SMARTCAPTCHA_ENABLED: "false"
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -35,6 +36,8 @@ jobs:
         run: npm run check
 
       - name: Build production standalone server
+        env:
+          NEXT_PUBLIC_SMARTCAPTCHA_SITE_KEY: ${{ vars.NEXT_PUBLIC_SMARTCAPTCHA_SITE_KEY }}
         run: npm run build
 
       - name: Run integration tests
@@ -43,6 +46,8 @@ jobs:
           npm run test:rebuild
           npm run test:pages
           npm run test:auth
+          npm run test:captcha
+          npm run test:captcha:browser
           npm run test:submissions
           npm run test:grouping
           npm run test:exports

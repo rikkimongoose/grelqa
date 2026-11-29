@@ -92,6 +92,9 @@ h3 { font-size: 28px; margin-bottom: 16px; }
 .auth-form button:disabled { opacity: .6; cursor: wait; }
 .auth-form p { margin: 0; }
 .auth-message { background: #eeeee4; padding: 16px; overflow-wrap: anywhere; }
+.captcha-field { min-height: 126px; max-width: 100%; overflow: hidden; }
+.captcha-field > div { max-width: 100%; }
+.captcha-field .muted { margin-top: 8px; }
 .auth-links { display: flex; flex-wrap: wrap; gap: 14px 24px; font-size: 14px; }
 .auth-links a { text-decoration: underline; text-underline-offset: 4px; }
 .main-nav { display: flex; flex-wrap: wrap; gap: 16px; }

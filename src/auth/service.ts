@@ -29,6 +29,14 @@ export async function limit(key: string, max: number, seconds: number) {
       resetsAt: sql`case when ${authRateLimits.resetsAt} <= ${+now} then ${+now + seconds * 1000} else ${authRateLimits.resetsAt} end`,
     } }).returning();
   if (row.attempts > max) throw new AuthError("Слишком много попыток. Попробуйте позже.", 429);
+  return row.attempts;
+}
+
+export async function checkLimit(key: string, max: number) {
+  const { db } = await getDatabase();
+  const [row] = await db.select({ attempts: authRateLimits.attempts, resetsAt: authRateLimits.resetsAt }).from(authRateLimits)
+    .where(eq(authRateLimits.key, tokenHash("rate", key)));
+  if (row && +row.resetsAt > Date.now() && row.attempts >= max) throw new AuthError("Слишком много попыток. Попробуйте позже.", 429);
 }
 
 export async function register(email: string, password: string) {

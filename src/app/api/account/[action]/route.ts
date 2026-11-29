@@ -1,12 +1,14 @@
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import { authConfig } from "@/auth/config";
+import { verifySmartCaptcha } from "@/auth/captcha";
+import { trustedClientIp } from "@/auth/captcha-settings";
 import { cookieSession } from "@/auth/session";
 import { safeReturnPath } from "@/lib/return-path";
-import { AuthError, consumeToken, createSession, credentials, emailSchema, issueMail, limit, passwordSchema, register, requestReset, revokeSession, sessionUser } from "@/auth/service";
+import { AuthError, checkLimit, consumeToken, createSession, credentials, emailSchema, issueMail, limit, passwordSchema, register, requestReset, revokeSession, sessionUser } from "@/auth/service";
 
 export const runtime = "nodejs";
-const reply = (message: string, status = 200, redirect?: string) => NextResponse.json({ message, redirect }, { status, headers: { "Cache-Control": "no-store" } });
+const reply = (message: string, status = 200, redirect?: string, code?: string) => NextResponse.json({ message, redirect, code }, { status, headers: { "Cache-Control": "no-store" } });
 const emailForm = z.object({ email: emailSchema });
 const passwordForm = z.object({ password: passwordSchema, repeatPassword: z.string() }).refine((data) => data.password === data.repeatPassword, { message: "Пароли не совпадают." });
 
@@ -41,10 +43,20 @@ export async function POST(request: Request, { params }: { params: Promise<{ act
     if (action !== "logout") await limit(`global:${action}`, action === "login" ? 100 : 30, 900);
     const data = await body(request);
     const returnTo = safeReturnPath(typeof data === "object" && data !== null && "returnTo" in data ? data.returnTo : undefined);
+    const captchaToken = typeof data === "object" && data !== null && "captchaToken" in data ? data.captchaToken : undefined;
+    const verifyCaptcha = async () => {
+      const result = await verifySmartCaptcha(captchaToken, config.captcha, trustedClientIp(request, config.captcha.clientIpHeader));
+      if (result.ok) return undefined;
+      if (result.kind === "required") return reply("Подтвердите, что вы не робот.", 428, undefined, "captcha_required");
+      if (result.kind === "rejected") return reply("Проверка не пройдена или истекла. Пройдите её ещё раз.", 400, undefined, "captcha_failed");
+      return reply("Сервис проверки временно недоступен. Попробуйте ещё раз позже.", 503, undefined, "captcha_unavailable");
+    };
     if (action === "register") {
       const { email } = emailForm.parse(data);
       const { password } = passwordForm.parse(data);
       await limit(`register:${email}`, 3, 3600);
+      const captchaReply = await verifyCaptcha();
+      if (captchaReply) return captchaReply;
       const id = await register(email, password);
       const session = await cookieSession();
       await revokeSession(session.token);
@@ -81,12 +93,25 @@ export async function POST(request: Request, { params }: { params: Promise<{ act
       const user = await sessionUser(session.token);
       if (!user) throw new AuthError("Сначала войдите.", 401);
       if (user.emailVerifiedAt) return reply("Email уже подтверждён.", 200, "/account");
+      await checkLimit(`mail:${user.id}:verify`, 3);
+      const attempts = await limit(`captcha:resend:${user.id}`, 30, 3600);
+      if (config.captcha.enabled && attempts > config.captcha.resendThreshold) {
+        const captchaReply = await verifyCaptcha();
+        if (captchaReply) return captchaReply;
+      }
       await issueMail(user.id, "verify");
       return reply("Новое письмо отправлено. Проверьте почту.");
     }
     if (action === "forgot") {
       const { email } = emailForm.parse(data);
       try {
+        await checkLimit(`reset:${email}`, 3);
+        const attempts = await limit(`captcha:forgot:${email}`, 30, 3600);
+        if (config.captcha.enabled && attempts > config.captcha.forgotThreshold) {
+          const captchaReply = await verifyCaptcha();
+          if (captchaReply) return captchaReply;
+        }
+        // Повторная атомарная проверка после внешнего HTTP закрывает гонку.
         await limit(`reset:${email}`, 3, 3600);
         // Ответ не ждёт поиска пользователя и SMTP: задержка доставки не выдаёт аккаунт.
         after(async () => {
