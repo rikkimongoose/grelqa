@@ -25,5 +25,9 @@ export function authConfig() {
   if (mode === "smtp" && (!process.env.SMTP_HOST || !from || !Number.isInteger(port) || port < 1 || port > 65535 || Boolean(process.env.SMTP_USER) !== Boolean(process.env.SMTP_PASSWORD))) {
     throw new Error("Для SMTP нужны SMTP_HOST, SMTP_PORT, MAIL_FROM и согласованные SMTP_USER/SMTP_PASSWORD.");
   }
-  return { production, secret, origin: url.origin, mode, directory, from: from || "Grelqa <noreply@grelqa.example>", port, captcha: smartCaptchaConfig() };
+  const captcha = smartCaptchaConfig();
+  if (captcha.enabled && !captcha.allowedHosts.includes(url.host.toLowerCase())) {
+    throw new Error(`SMARTCAPTCHA_ALLOWED_HOSTS должен содержать точный host из APP_URL (${url.host.toLowerCase()}).`);
+  }
+  return { production, secret, origin: url.origin, mode, directory, from: from || "Grelqa <noreply@grelqa.example>", port, captcha };
 }

@@ -16,10 +16,23 @@ const thresholdSetting = (name: string, fallback: number) => {
   return parsed;
 };
 
+const allowedHostSetting = () => {
+  const values = (process.env.SMARTCAPTCHA_ALLOWED_HOSTS || "").split(",").map((host) => host.trim().toLowerCase()).filter(Boolean);
+  return [...new Set(values.map((host) => {
+    if (/[/\\?#@\s*]/.test(host)) throw new Error("SMARTCAPTCHA_ALLOWED_HOSTS должен содержать только точные host без схемы, пути, wildcard и учётных данных.");
+    let parsed: URL;
+    try { parsed = new URL(`http://${host}`); } catch { throw new Error("SMARTCAPTCHA_ALLOWED_HOSTS содержит некорректный host."); }
+    if (parsed.host !== host || !parsed.hostname || parsed.pathname !== "/" || parsed.search || parsed.hash || parsed.username || parsed.password) {
+      throw new Error("SMARTCAPTCHA_ALLOWED_HOSTS должен содержать только точные host без схемы, пути, wildcard и учётных данных.");
+    }
+    return host;
+  }))];
+};
+
 export function smartCaptchaConfig() {
   const { enabled, siteKey } = smartCaptchaClientConfig();
   const secretKey = process.env.SMARTCAPTCHA_SECRET_KEY?.trim() || "";
-  const allowedHosts = (process.env.SMARTCAPTCHA_ALLOWED_HOSTS || "").split(",").map((host) => host.trim().toLowerCase()).filter(Boolean);
+  const allowedHosts = allowedHostSetting();
   const clientIpHeader = process.env.SMARTCAPTCHA_CLIENT_IP_HEADER?.trim().toLowerCase() || "";
   let validationUrl = "https://smartcaptcha.cloud.yandex.ru/validate";
   if (process.env.SMARTCAPTCHA_TEST_VALIDATION_URL) {
@@ -42,8 +55,11 @@ export function smartCaptchaConfig() {
 }
 
 export function smartCaptchaClientConfig() {
+  if (process.env.NODE_ENV === "production" && !process.env.SMARTCAPTCHA_ENABLED) {
+    throw new Error("В production явно задайте SMARTCAPTCHA_ENABLED=true или SMARTCAPTCHA_ENABLED=false.");
+  }
   return {
-    enabled: booleanSetting("SMARTCAPTCHA_ENABLED", process.env.NODE_ENV === "production"),
+    enabled: booleanSetting("SMARTCAPTCHA_ENABLED", false),
     siteKey: process.env.NEXT_PUBLIC_SMARTCAPTCHA_SITE_KEY?.trim() || "",
   };
 }

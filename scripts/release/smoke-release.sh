@@ -44,6 +44,10 @@ export SMTP_PORT=9
 export SMTP_SECURE=false
 export MAIL_DIRECTORY="$mail_directory"
 export EXPORT_CACHE_DIRECTORY="$work_directory/exports"
+export SMARTCAPTCHA_ENABLED=true
+export NEXT_PUBLIC_SMARTCAPTCHA_SITE_KEY=release-smoke-public-key
+export SMARTCAPTCHA_SECRET_KEY=release-smoke-server-key
+export SMARTCAPTCHA_ALLOWED_HOSTS=release-smoke.invalid
 
 cd "$release_directory"
 bin/grelqa help >/dev/null

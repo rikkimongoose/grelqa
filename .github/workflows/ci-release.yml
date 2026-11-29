@@ -35,10 +35,22 @@ jobs:
       - name: Lint and type-check
         run: npm run check
 
-      - name: Build production standalone server
+      - name: Select SmartCaptcha build-time site key
         env:
-          NEXT_PUBLIC_SMARTCAPTCHA_SITE_KEY: ${{ vars.NEXT_PUBLIC_SMARTCAPTCHA_SITE_KEY }}
-        run: npm run build
+          CONFIGURED_SITE_KEY: ${{ vars.NEXT_PUBLIC_SMARTCAPTCHA_SITE_KEY }}
+        run: |
+          if [[ "${{ github.event_name }}" != "pull_request" && -z "$CONFIGURED_SITE_KEY" ]]; then
+            echo "NEXT_PUBLIC_SMARTCAPTCHA_SITE_KEY repository variable is required for a release build." >&2
+            exit 1
+          fi
+          if [[ -n "$CONFIGURED_SITE_KEY" ]]; then
+            echo "SMARTCAPTCHA_BUILD_SITE_KEY=$CONFIGURED_SITE_KEY" >> "$GITHUB_ENV"
+          else
+            echo "SMARTCAPTCHA_BUILD_SITE_KEY=ci-public-key-not-for-production" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build production standalone server
+        run: NEXT_PUBLIC_SMARTCAPTCHA_SITE_KEY="$SMARTCAPTCHA_BUILD_SITE_KEY" npm run build
 
       - name: Run integration tests
         run: |

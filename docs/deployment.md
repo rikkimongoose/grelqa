@@ -36,15 +36,17 @@ sudo tar -xzf grelqa-*-linux-x64.tar.gz -C /srv/grelqa-releases
 - случайный `SESSION_SECRET` длиной не менее 32 символов;
 - `MAIL_MODE=smtp`, `MAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE` и согласованная пара `SMTP_USER`/`SMTP_PASSWORD`, если SMTP требует авторизацию;
 - `EXPORT_CACHE_DIRECTORY=/абсолютный/приватный/путь/exports`;
-- `SMARTCAPTCHA_ENABLED=true`, `SMARTCAPTCHA_SECRET_KEY` и `SMARTCAPTCHA_ALLOWED_HOSTS=ваш.домен`;
+- `SMARTCAPTCHA_ENABLED=true`;
 - `NEXT_PUBLIC_SMARTCAPTCHA_SITE_KEY` с тем же production-виджетом, который был передан на этапе сборки;
+- `SMARTCAPTCHA_SECRET_KEY` — только серверный runtime-секрет;
+- `SMARTCAPTCHA_ALLOWED_HOSTS=ваш.домен` — точный host из `APP_URL` и, при необходимости, другие явно разрешённые production-host; схемы, пути и wildcard запрещены;
 - необязательный `SOURCE_CODE_URL` по правилам из README.
 
 `MAIL_DIRECTORY` используется только development-режимом; production запрещает локальные письма. Пользователь службы должен иметь права на каталог SQLite, включая создаваемые рядом WAL/SHM, и на приватный каталог ZIP-кеша.
 
-Создайте GitHub Actions repository variable `NEXT_PUBLIC_SMARTCAPTCHA_SITE_KEY`: workflow передаёт её именно шагу `npm run build`, поскольку `NEXT_PUBLIC_*` значения могут встраиваться в browser bundle. Это публичный клиентский ключ, не секрет. `SMARTCAPTCHA_SECRET_KEY`, SMTP-пароль и `SESSION_SECRET` workflow не получает: они должны оставаться только runtime-настройками VPS. Production по умолчанию требует включённую капчу; явное `SMARTCAPTCHA_ENABLED=false` — только временное административное отключение с осознанным снижением защиты.
+Создайте GitHub Actions repository variable `NEXT_PUBLIC_SMARTCAPTCHA_SITE_KEY`: workflow передаёт её именно шагу `npm run build`, поскольку значение встраивается в browser bundle. Публикуемая сборка остановится, если variable отсутствует. Это публичный клиентский ключ, не секрет. После изменения ключа обязательны новая production-сборка и замена релиза: одной смены runtime-переменной недостаточно. `SMARTCAPTCHA_SECRET_KEY`, SMTP-пароль и `SESSION_SECRET` workflow не получает: они должны оставаться только runtime-настройками VPS. В production `SMARTCAPTCHA_ENABLED` нужно задать явно; штатное значение — `true`, а `false` допустимо только как временное административное отключение с осознанным снижением защиты.
 
-Создайте отдельные виджеты и пары ключей для localhost и production, включите доменную проверку Yandex и продублируйте точный production host в `SMARTCAPTCHA_ALLOWED_HOSTS`. Если reverse proxy передаёт IP, он обязан удалить одноимённый заголовок клиента и записать один проверенный адрес; только после этого задайте `SMARTCAPTCHA_CLIENT_IP_HEADER=x-real-ip`. Не передавайте обычный `X-Forwarded-For`: приложение не доверяет списку и по умолчанию не посылает IP в SmartCaptcha.
+Создайте отдельные виджеты и пары ключей для localhost и production, включите доменную проверку Yandex и продублируйте точный production host в `SMARTCAPTCHA_ALLOWED_HOSTS`. Production не добавляет `localhost` автоматически; если перечислить его рядом с боевым доменом, он будет явно разрешён, поэтому не делайте этого. При включённой защите приложение также требует присутствия точного host из `APP_URL`. Если reverse proxy передаёт IP, он обязан удалить одноимённый заголовок клиента и записать один проверенный адрес; только после этого задайте `SMARTCAPTCHA_CLIENT_IP_HEADER=x-real-ip`. Не передавайте обычный `X-Forwarded-For`: приложение не доверяет списку и по умолчанию не посылает IP в SmartCaptcha.
 
 ## Первый запуск
 

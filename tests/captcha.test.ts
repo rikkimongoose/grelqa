@@ -11,6 +11,7 @@ import { users } from "../src/db/schema";
 import { openDatabase } from "../src/db/connection";
 import { smartCaptchaConfig, trustedClientIp } from "../src/auth/captcha-settings";
 import { verifySmartCaptcha } from "../src/auth/captcha";
+import { authConfig } from "../src/auth/settings";
 
 const config = {
   enabled: true, siteKey: "public-key", secretKey: "server-secret", allowedHosts: ["grelqa.test"],
@@ -52,12 +53,26 @@ test("настройки обязательны в production, а IP берёт�
     Object.assign(process.env, { NODE_ENV: "production" });
     delete process.env.SMARTCAPTCHA_ENABLED; delete process.env.NEXT_PUBLIC_SMARTCAPTCHA_SITE_KEY;
     delete process.env.SMARTCAPTCHA_SECRET_KEY; delete process.env.SMARTCAPTCHA_ALLOWED_HOSTS;
+    assert.throws(() => smartCaptchaConfig(), /явно задайте SMARTCAPTCHA_ENABLED/);
+    process.env.SMARTCAPTCHA_ENABLED = "true";
     assert.throws(() => smartCaptchaConfig(), /нужны/);
-    Object.assign(process.env, { SMARTCAPTCHA_ENABLED: "true", NEXT_PUBLIC_SMARTCAPTCHA_SITE_KEY: "public", SMARTCAPTCHA_SECRET_KEY: "secret", SMARTCAPTCHA_ALLOWED_HOSTS: "grelqa.test" });
+    Object.assign(process.env, {
+      SMARTCAPTCHA_ENABLED: "true", NEXT_PUBLIC_SMARTCAPTCHA_SITE_KEY: "public", SMARTCAPTCHA_SECRET_KEY: "secret", SMARTCAPTCHA_ALLOWED_HOSTS: "grelqa.test",
+      SESSION_SECRET: "captcha-settings-test-secret-at-least-thirty-two-characters", APP_URL: "https://grelqa.test", MAIL_MODE: "smtp",
+      MAIL_FROM: "test@grelqa.test", SMTP_HOST: "127.0.0.1", SMTP_PORT: "9",
+    });
     assert.equal(smartCaptchaConfig().enabled, true);
     for (const name of ["NEXT_PUBLIC_SMARTCAPTCHA_SITE_KEY", "SMARTCAPTCHA_SECRET_KEY", "SMARTCAPTCHA_ALLOWED_HOSTS"]) {
       const saved = process.env[name]; delete process.env[name]; assert.throws(() => smartCaptchaConfig(), /нужны/, `${name} обязателен`); process.env[name] = saved;
     }
+    for (const invalid of ["https://grelqa.test", "*.grelqa.test", "grelqa.test/path", "user@grelqa.test", "grelqa.test invalid"]) {
+      process.env.SMARTCAPTCHA_ALLOWED_HOSTS = invalid;
+      assert.throws(() => smartCaptchaConfig(), /SMARTCAPTCHA_ALLOWED_HOSTS/, `${invalid} не является точным host`);
+    }
+    process.env.SMARTCAPTCHA_ALLOWED_HOSTS = "other.test";
+    assert.throws(() => authConfig(), /host из APP_URL/, "домен APP_URL должен быть разрешён явно");
+    process.env.SMARTCAPTCHA_ALLOWED_HOSTS = "grelqa.test,localhost";
+    assert.deepEqual(authConfig().captcha.allowedHosts, ["grelqa.test", "localhost"], "localhost разрешается только явным значением");
     const request = new Request("https://grelqa.test", { headers: { "x-real-ip": "203.0.113.9", "x-forwarded-for": "198.51.100.1, 198.51.100.2" } });
     assert.equal(trustedClientIp(request, ""), undefined);
     assert.equal(trustedClientIp(request, "x-real-ip"), "203.0.113.9");
